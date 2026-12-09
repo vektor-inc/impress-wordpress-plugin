@@ -24,6 +24,6 @@
 	"devDependencies": {
 		"@wordpress/env": "^10.28.0",
 		"gulp": "^4.0.2",
-		"npm-check-updates": "^16.7.10"
+		"npm-check-updates": "^23.1.1"
 	}
 }
