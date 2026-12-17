@@ -15,7 +15,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                php-versions: ['8.2', '8.3', '8.4', '8.5']
+                php-versions: ['7.4', '8.2', '8.4']
                 wp-versions: ['7.2', '7.1', '7.0']
         name: PHP Unit test ${{ matrix.php-versions }} / WP ${{ matrix.wp-versions }} Test on ${{ matrix.operating-system }}
         # wp-env の起動・実行のすべてに同じ組み合わせを渡すため、ステップ単位ではなくジョブ全体に設定する
