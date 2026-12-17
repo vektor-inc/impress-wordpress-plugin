@@ -13,28 +13,24 @@ jobs:
         if: contains(github.event.pull_request.labels.*.name, 'run-ci')
         runs-on: ubuntu-latest
         strategy:
+            fail-fast: false
             matrix:
-                php-versions: ['8.0', '8.1']
-                wp-versions: ['6.6', '6.5']
+                php-versions: ['8.2', '8.3', '8.4', '8.5']
+                wp-versions: ['7.2', '7.1', '7.0']
         name: PHP Unit test ${{ matrix.php-versions }} / WP ${{ matrix.wp-versions }} Test on ${{ matrix.operating-system }}
-        services:
-            mysql:
-                image: mysql:5.7
-                ports:
-                    - 3306
-                env:
-                    MYSQL_ROOT_PASSWORD: wordpress
-                    MYSQL_DATABASE: wordpress
-                    MYSQL_USER: wordpress
-                    MYSQL_PASSWORD: wordpress
+        # wp-env の起動・実行のすべてに同じ組み合わせを渡すため、ステップ単位ではなくジョブ全体に設定する
+        # （変数を付けずに wp-env start を実行すると、既定の PHP・WordPress で環境を作り直してしまう）
+        env:
+            WP_ENV_PHP_VERSION: ${{ matrix.php-versions }}
+            WP_ENV_CORE: WordPress/WordPress#${{ matrix.wp-versions }}
         steps:
-            - uses: actions/checkout@v3
+            - uses: actions/checkout@v7
             - name: Setup Node.js (.node-version)
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v7
               with:
                   node-version-file: '.node-version'
             - name: Cache multiple paths
-              uses: actions/cache@v3
+              uses: actions/cache@v6
               with:
                   path: vendor
                   key: ${{ runner.os }}-php${{ matrix.php-versions }}-${{ hashFiles('**/composer.lock') }}
@@ -46,11 +42,28 @@ jobs:
               run: npm install
             - name: Install Composer Packages
               run: composer install
-            - name: Install several WordPress version by wp-env.override.json
-              run: WP_ENV_PHP_VERSION=${{ matrix.php-versions }} WP_ENV_CORE=WordPress/WordPress#${{ matrix.wp-versions }} npm run wp-env start --update
+            - name: Start Environment
+              run: npx wp-env start --update && sudo chmod -R 777 ~/wp-env
             - name: Check WordPress Version
               run: npm run wp-env run cli wp core version
-            - name: Start Environment
-              run: npx wp-env start && sudo chmod -R 777 ~/wp-env
+            - name: Check PHP and WordPress versions in tests-cli
+              env:
+                  EXPECTED_PHP: ${{ matrix.php-versions }}
+                  EXPECTED_WP: ${{ matrix.wp-versions }}
+              run: |
+                  # テストを実行するコンテナ（tests-cli）の PHP と WordPress のバージョンを取得する
+                  actual_php=$(npx wp-env run tests-cli wp cli info | awk '/^PHP version:/ {print $NF}')
+                  actual_wp=$(npx wp-env run tests-cli wp core version | grep -E '^[0-9]+\.[0-9]+' | tail -n 1)
+                  echo "Expected : PHP ${EXPECTED_PHP} / WordPress ${EXPECTED_WP}"
+                  echo "tests-cli: PHP ${actual_php} / WordPress ${actual_wp}"
+                  # 組み合わせ表の指定（例: 8.2）と一致するか、その続きのバージョン（例: 8.2.30）でなければ失敗させる
+                  case "${actual_php}" in
+                      "${EXPECTED_PHP}" | "${EXPECTED_PHP}".*) ;;
+                      *) echo "::error::PHP ${actual_php} in tests-cli does not match the matrix (${EXPECTED_PHP})"; exit 1 ;;
+                  esac
+                  case "${actual_wp}" in
+                      "${EXPECTED_WP}" | "${EXPECTED_WP}".*) ;;
+                      *) echo "::error::WordPress ${actual_wp} in tests-cli does not match the matrix (${EXPECTED_WP})"; exit 1 ;;
+                  esac
             - name: Run PHP Unit Test
               run: npm run phpunit
