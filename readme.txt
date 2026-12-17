@@ -16,6 +16,7 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 * [ 開発環境 ] Node.js を 24 系に更新し、.node-version で CI と開発環境のバージョンを統一
 * [ 開発環境 ] package.json から Volta の Node・npm バージョン指定を削除し、Node のバージョン指定を .node-version に一本化
 * [ 開発環境 ] 自動テストの対象バージョンを PHP 7.4・8.2・8.4、WordPress 7.0〜7.2 に更新
+* [ 開発環境 ] 開発・CI で使う Node.js を 24.24.0 に更新
 
 = 0.5.4 =
 * distコマンドで出力される画像が壊れる不具合を修正
